@@ -70,7 +70,8 @@ class Pool {
 export class ItemLayer {
   private items = new Map<number, Item>()
   private pools = new Map<string, Pool>()
-  private trees = new Map<number, THREE.Mesh>()
+  /** 以 Item 引用为键：id 只在单个世界内唯一，换世界后会重号。 */
+  private trees = new Map<Item, THREE.Mesh>()
   private bornAt = new Map<number, number>()
   private nextId = 1
   private readonly treeMaterial = createPlantMaterial(260)
@@ -138,8 +139,8 @@ export class ItemLayer {
     this.pools.forEach((pool) => {
       if (pool.items.some((item) => this.bornAt.has(item.id))) this.writePool(pool, now)
     })
-    this.trees.forEach((mesh, id) => {
-      if (this.bornAt.has(id)) this.applyTransform(mesh, this.items.get(id)!, now)
+    this.trees.forEach((mesh, item) => {
+      if (this.bornAt.has(item.id)) this.applyTransform(mesh, item, now)
     })
     this.bornAt.forEach((born, id) => {
       const item = this.items.get(id)
@@ -164,18 +165,18 @@ export class ItemLayer {
   }
 
   private syncTrees(now: number) {
-    this.trees.forEach((mesh, id) => {
-      if (this.items.has(id)) return
+    this.trees.forEach((mesh, item) => {
+      if (this.items.get(item.id) === item) return
       this.scene.remove(mesh)
       mesh.geometry.dispose()
-      this.trees.delete(id)
+      this.trees.delete(item)
     })
     for (const item of this.items.values()) {
-      if (!item.tree || this.trees.has(item.id)) continue
+      if (!item.tree || this.trees.has(item)) continue
       const mesh = new THREE.Mesh(createTreeGeometry(item.tree), this.treeMaterial)
       mesh.castShadow = true
       mesh.receiveShadow = true
-      this.trees.set(item.id, mesh)
+      this.trees.set(item, mesh)
       this.scene.add(mesh)
       this.applyTransform(mesh, item, now)
     }

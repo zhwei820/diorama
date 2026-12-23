@@ -64,7 +64,7 @@ export class Terrain {
     const matrices: THREE.Matrix4[][] = this.rimRocks.map(() => [])
     const helper = new THREE.Object3D()
     const layers = [
-      { count: 74, ratio: 0.97, y: -0.95, size: 0.62 },
+      { count: 74, ratio: 0.97, y: -1.1, size: 0.62 },
       { count: 50, ratio: 0.84, y: -1.55, size: 0.85 },
       { count: 30, ratio: 0.6, y: -2.35, size: 1.15 },
       { count: 14, ratio: 0.32, y: -3.2, size: 1.3 },
@@ -150,14 +150,14 @@ function samplePoint(shape: IslandShape, random: () => number, ratio: number): [
 
 /** 棕色土层 + 向下收拢的紫色岩体，岩石环贴在它外面。 */
 function createUndersideGeometry(shape: IslandShape) {
-  const soil = new THREE.Color('#7a4a3c')
-  const soilDark = new THREE.Color('#4a2f3a')
+  const soil = new THREE.Color('#96604c')
+  const soilDark = new THREE.Color('#5e3d48')
   const rock = new THREE.Color('#58478c')
   const profile = [
     { ratio: 1.0, y: -0.2, color: soil },
-    { ratio: 1.005, y: -0.38, color: soil },
-    { ratio: 0.985, y: -0.62, color: soilDark },
-    { ratio: 0.93, y: -1.0, color: rock },
+    { ratio: 1.0, y: -0.52, color: soil },
+    { ratio: 0.985, y: -0.78, color: soilDark },
+    { ratio: 0.93, y: -1.15, color: rock },
     { ratio: 0.8, y: -1.8, color: rock },
     { ratio: 0.55, y: -2.7, color: rock },
     { ratio: 0.28, y: -3.7, color: rock },
@@ -169,10 +169,11 @@ function createUndersideGeometry(shape: IslandShape) {
   profile.forEach(({ ratio, y, color }, ring) => {
     for (let s = 0; s < SEGMENTS; s++) {
       const angle = (s / SEGMENTS) * Math.PI * 2
-      const rough = 1 + (noise2(Math.cos(angle) * 9 + 50, Math.sin(angle) * 9 + ring * 3 + 50) - 0.5) * 0.05 * Math.min(ring, 2)
+      const rough = 1 + (noise2(Math.cos(angle) * 9 + 50, Math.sin(angle) * 9 + ring * 3 + 50) - 0.5) * 0.05 * (ring > 1 ? 2 : 0)
       const [x, z] = shape.pointAt(angle, ratio * rough)
       const shade = 0.8 + noise2(s * 0.35, ring * 2.3) * 0.4
-      positions.push(x, y, z)
+      // 首圈必须贴住地面边缘的起伏，否则会露出一条缝
+      positions.push(x, ring === 0 ? shape.heightAt(x, z) + 0.01 : y, z)
       colors.push(color.r * shade, color.g * shade, color.b * shade)
       if (ring === profile.length - 1) continue
       const a = ring * SEGMENTS + s

@@ -59,6 +59,8 @@ const brush = new Brush(canvas, stage.camera, stage.scene, {
 
 const worldPanel = new WorldPanel(uiRoot, {
   list: async () => {
+    // 上次保存时植物可能还在生长，重拍一张缩略图
+    worlds.markDirty()
     await worlds.save()
     return worlds.list()
   },

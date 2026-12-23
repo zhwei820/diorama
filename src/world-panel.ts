@@ -18,6 +18,9 @@ export class WorldPanel {
 
   constructor(root: HTMLElement, private handlers: WorldPanelHandlers) {
     this.dialog.setAttribute('aria-label', '世界')
+    // 焦点落在弹窗自身，否则浏览器会给第一张卡片画焦点框
+    this.dialog.autofocus = true
+    this.dialog.tabIndex = -1
     this.dialog.addEventListener('click', (event) => {
       if (event.target === this.dialog) this.close()
     })

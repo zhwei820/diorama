@@ -15,7 +15,7 @@ export interface LightState {
 }
 
 export const DEFAULT_LIGHT: LightState = {
-  x: 0.6, z: 1.2, azimuth: 2.35, size: 5.2, brightness: 0.55, isDay: false,
+  x: 0, z: 0.8, azimuth: 2.35, size: 5.8, brightness: 0.55, isDay: false,
 }
 
 const NIGHT = { sky: '#8fa4dc', ground: '#5a4a90', ambient: 1.25, moon: '#a8c4ee', moonPower: 0.8 }

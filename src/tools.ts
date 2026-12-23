@@ -76,7 +76,7 @@ export const DEFAULT_SETTINGS: Settings = {
   path: { width: 0.45 },
   water: { width: 0.8 },
   erase: { brush: 0.6 },
-  light: { size: 5.2, brightness: 0.55 },
+  light: { size: 5.8, brightness: 0.55 },
   wind: { strength: 0.35 },
   weather: { kind: 0, intensity: 0.7, auto: 0 },
 }

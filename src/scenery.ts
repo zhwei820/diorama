@@ -23,14 +23,13 @@ export function furnishIsland(shape: IslandShape, mask: GroundMask, theme: Theme
   for (let i = 0; i < 5; i++) {
     mask.paint('water', { x: pond.x + (i - 2) * 0.42, z: pond.z + Math.sin(i) * 0.2, radius: 0.85 })
   }
-  const isFree = (x: number, z: number) => !mask.isWater(x, z)
   const drafts = [
     ...rimBushes(shape, random, theme.bushCount),
     ...pondRocks(pond, random),
     ...scatteredRocks(shape, random),
     ...flowerPatches(shape, random, theme),
     ...starterTrees(theme),
-  ].filter(({ x, z }) => isFree(x, z))
+  ].filter(({ x, z }) => mask.groundAt(x, z) === 'grass')
   mask.showImmediately()
   return drafts.map((draft, i) => ({ ...draft, id: i + 1 }))
 }
@@ -53,7 +52,7 @@ function paintPath(mask: GroundMask, shape: IslandShape, random: Random) {
 function rimBushes(shape: IslandShape, random: Random, count: number): Draft[] {
   return Array.from({ length: count }, (_, i) => {
     const [x, z] = shape.pointAt(((i + random() * 0.7) / count) * Math.PI * 2, lerp(0.84, 0.955, random()))
-    return { kind: 'bush', x, z, scale: lerp(0.55, 1.0, random()), rotation: spin(random), variant: pickBushVariant(random) }
+    return { kind: 'bush', x, z, scale: lerp(0.6, 1.2, random()), rotation: spin(random), variant: pickBushVariant(random) }
   })
 }
 
@@ -100,5 +99,5 @@ function starterTrees({ leaves }: Theme): Draft[] {
   const tree = (x: number, z: number, scale: number, kind: 'pine' | 'broadleaf', leaf: number): Draft => ({
     kind: 'tree', x, z, scale, rotation: 0, variant: 0, tree: { kind, leaf, fullness: 0.75, seed: randomSeed() },
   })
-  return [tree(0.5, -3, 1.05, 'pine', leaves[0]), tree(-4.1, -2.2, 1, 'broadleaf', leaves[1])]
+  return [tree(0.5, -2.9, 1.25, 'pine', leaves[0]), tree(-3.9, -2, 1.2, 'broadleaf', leaves[1])]
 }

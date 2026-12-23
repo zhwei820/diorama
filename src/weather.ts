@@ -35,7 +35,7 @@ const STORM = 3
 const AREA = { x: 21, y: 9.5, z: 16 }
 const RAIN_DROPS = 1500
 const SNOW_FLAKES = 1300
-const FOG_BANKS = 16
+const FOG_BANKS = 26
 /** 积满 / 化完大约需要的秒数 */
 const SNOW_SETTLE_SECONDS = 14
 const SNOW_MELT_SECONDS = 22
@@ -94,9 +94,9 @@ varying vec2 vUv2;
 varying float vFade;
 void main() {
   float x = fract(aSeed.x + uTime * mix(0.004, 0.012, aSeed.w));
-  vec3 center = vec3((x - 0.5) * 22.0, mix(0.4, 1.7, aSeed.y), (aSeed.z - 0.5) * 12.0);
+  vec3 center = vec3((x - 0.5) * 18.0, mix(0.4, 1.7, aSeed.y), (aSeed.z - 0.5) * 9.0);
   vec4 mv = modelViewMatrix * vec4(center, 1.0);
-  mv.xy += position.xy * vec2(5.6, 1.9) * mix(0.8, 1.4, aSeed.w);
+  mv.xy += position.xy * vec2(5.0, 2.0) * mix(0.8, 1.4, aSeed.w);
   vUv2 = position.xy;
   vFade = smoothstep(0.0, 0.18, x) * smoothstep(1.0, 0.82, x);
   gl_Position = projectionMatrix * mv;
@@ -107,8 +107,9 @@ uniform float uAmount;
 varying vec2 vUv2;
 varying float vFade;
 void main() {
-  float soft = pow(max(0.0, 1.0 - length(vUv2)), 1.4);
-  gl_FragColor = vec4(0.62, 0.68, 0.82, soft * vFade * uAmount * 0.5);
+  float soft = smoothstep(1.0, 0.0, length(vUv2));
+  soft *= soft;
+  gl_FragColor = vec4(0.62, 0.68, 0.82, soft * vFade * uAmount * 0.26);
 }`
 
 function createSeeds(count: number, seed: number) {
@@ -224,7 +225,7 @@ export class Weather {
     this.clouds.visible = amount > 0.02
     this.clouds.rotation.y = Math.atan2(camera.position.x, camera.position.z)
     const material = this.clouds.userData.material as THREE.MeshLambertMaterial
-    material.color.set('#cfd3ee').lerp(new THREE.Color('#6b6f98'), this.blend.gloom)
+    material.color.set('#e6e4f4').lerp(new THREE.Color('#77799c'), this.blend.gloom)
     this.clouds.children.forEach((cloud, i) => {
       cloud.scale.setScalar(Math.max(0.001, amount) * (0.85 + (i % 3) * 0.16))
       cloud.position.x = cloud.userData.x + Math.sin(uniforms.uTime.value * 0.12 + i * 2.1) * 0.6
@@ -260,16 +261,19 @@ export class Weather {
     geometry.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3))
     geometry.setIndex([0, 1, 2, 0, 2, 3])
     geometry.setAttribute('aSeed', new THREE.InstancedBufferAttribute(createSeeds(FOG_BANKS, 73), 4))
-    return new THREE.Mesh(geometry, this.createMaterial(FOG_VERTEX, FOG_FRAGMENT, this.amounts.fog))
+    const material = this.createMaterial(FOG_VERTEX, FOG_FRAGMENT, this.amounts.fog)
+    // 雾片会和草、树相交，开深度测试会切出硬边
+    material.depthTest = false
+    return new THREE.Mesh(geometry, material)
   }
 }
 
 function createClouds() {
   const group = new THREE.Group()
-  const material = new THREE.MeshLambertMaterial({ transparent: true, opacity: 0.94 })
+  const material = new THREE.MeshLambertMaterial({ emissive: '#8f93b8', emissiveIntensity: 0.45 })
   const puff = new THREE.IcosahedronGeometry(1, 4)
   const random = createRandom(74)
-  for (const [x, y] of [[-8.2, 5.6], [-3.6, 7.2], [4.2, 7.3], [8.4, 5.4]]) {
+  for (const [x, y] of [[-7.4, 4.6], [-4.1, 6.3], [4.4, 6.2], [7.6, 4.4]]) {
     const cloud = new THREE.Group()
     for (let i = 0; i < 6; i++) {
       const part = new THREE.Mesh(puff, material)

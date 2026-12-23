@@ -67,8 +67,8 @@ vec3 nonPerturbedNormal = normal;
 /** 所有材质共用的收尾：朝上的面积雪、云影掠过。 */
 const snowOnTop = (coverage: string) => /* glsl */ `
   float snowNoise = vnoise(vGround.xz * 1.6) * 0.5 + 0.5;
-  float snowCover = smoothstep(0.0, 0.7, uSnow * snowNoise * 1.5) * (${coverage});
-  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.80, 0.86, 0.95), clamp(snowCover, 0.0, 0.94));`
+  float snowCover = smoothstep(0.0, 1.0, uSnow * snowNoise * 1.35) * (${coverage});
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.80, 0.86, 0.95), clamp(snowCover, 0.0, 0.9));`
 
 const FACING_UP = 'smoothstep(0.25, 0.8, dot(normalize(vNormal), normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz)))'
 

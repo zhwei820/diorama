@@ -89,9 +89,9 @@ export interface RockPalette {
 /** 用随机平面反复切削球体，得到带大切面的卵石；比纯噪声变形更像手工雕的石头。 */
 export function createRockGeometry(seed: number, palette: RockPalette, stretchY = 0.8) {
   const random = createRandom(seed)
-  const cuts = Array.from({ length: 13 }, () => ({
+  const cuts = Array.from({ length: 22 }, () => ({
     normal: seededDirection(random),
-    depth: lerp(0.56, 0.84, random()),
+    depth: lerp(0.6, 0.84, random()),
   }))
   const source = new THREE.IcosahedronGeometry(1, 6)
   const position = source.getAttribute('position')

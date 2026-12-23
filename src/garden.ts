@@ -82,7 +82,7 @@ export class Garden {
     this.theme = THEMES[id]
     this.history = []
     applyThemeColors(this.theme)
-    this.items.bushMaterial.color.set(this.theme.bushTint)
+    this.items.bushMaterial.color.setRGB(...this.theme.bushTint)
     this.terrain.rockMaterial.color.set(this.theme.rockTint)
     this.lighting.setSky(this.theme.nightSky, this.theme.daySky)
     this.weather.enter(this.theme)
@@ -258,7 +258,7 @@ export class Garden {
       const angle = Math.random() * Math.PI * 2
       const distance = Math.sqrt(Math.random()) * brush
       const [px, pz] = [x + Math.cos(angle) * distance, z + Math.sin(angle) * distance]
-      const isBlocked = !this.shape.contains(px, pz, 0.1) || this.mask.isWater(px, pz) ||
+      const isBlocked = !this.shape.contains(px, pz, 0.1) || this.mask.groundAt(px, pz) === 'water' ||
         this.items.hasNear('flower', px, pz, 0.17 * size)
       if (isBlocked) continue
       drafts.push({ kind: 'flower', x: px, z: pz, scale: size * lerp(0.75, 1.15, Math.random()), rotation: spin(Math.random), variant: color })

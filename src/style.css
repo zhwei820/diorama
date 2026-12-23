@@ -61,6 +61,7 @@ input[type=range]:focus-visible { outline: 2px solid var(--paper); border-radius
 .hint.is-gone { opacity: 0; }
 
 .worlds { width: min(720px, 92vw); max-height: 84vh; overflow: auto; padding: 22px 26px; border: 0; border-radius: 22px; background: var(--panel); color: var(--paper); box-shadow: 0 0 0 3px var(--panel-edge), 0 24px 70px #0008; pointer-events: auto; }
+.worlds:focus { outline: none; }
 .worlds::backdrop { background: #14132c99; }
 .worlds h2 { margin: 0 0 12px; font-size: 17px; font-weight: 600; }
 .worlds button { font: inherit; color: inherit; cursor: pointer; }

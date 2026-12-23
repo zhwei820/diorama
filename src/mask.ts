@@ -80,10 +80,12 @@ export class GroundMask {
     this.settling = true
   }
 
-  isWater(x: number, z: number) {
+  groundAt(x: number, z: number): 'grass' | 'path' | 'water' {
     const col = Math.min(SIZE - 1, Math.floor(toMaskUnit(x) * SIZE))
     const row = Math.min(SIZE - 1, Math.floor(toMaskUnit(z) * SIZE))
-    return this.target[(row * SIZE + col) * 4 + 2] > 110
+    const i = (row * SIZE + col) * 4
+    if (this.target[i + 2] > 110) return 'water'
+    return this.target[i + 1] > 110 ? 'path' : 'grass'
   }
 
   /** 推进显示状态，返回本帧是否有变化。 */
