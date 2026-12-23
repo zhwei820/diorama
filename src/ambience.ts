@@ -9,6 +9,8 @@ const MOTHS = 4
 const FIREFLY_VERTEX = /* glsl */ `
 uniform float uTime;
 uniform float uPixelScale;
+uniform float uRain;
+uniform float uSnow;
 attribute vec4 aSeed;
 varying float vGlow;
 void main() {
@@ -17,7 +19,7 @@ void main() {
     sin(t * 2.1 + aSeed.y * 6.3) * 0.9,
     sin(t * 3.3 + aSeed.z * 6.3) * 0.35,
     cos(t * 1.7 + aSeed.w * 6.3) * 0.9);
-  vGlow = pow(0.5 + 0.5 * sin(uTime * mix(0.6, 1.6, aSeed.z) + aSeed.y * 6.3), 2.0);
+  vGlow = pow(0.5 + 0.5 * sin(uTime * mix(0.6, 1.6, aSeed.z) + aSeed.y * 6.3), 2.0) * (1.0 - 0.85 * uRain) * (1.0 - 0.6 * uSnow);
   vec4 mv = modelViewMatrix * vec4(p, 1.0);
   gl_Position = projectionMatrix * mv;
   gl_PointSize = uPixelScale * mix(0.22, 0.42, aSeed.w) / -mv.z;
@@ -40,7 +42,7 @@ export class Ambience {
 
   constructor(scene: THREE.Scene) {
     const material = new THREE.ShaderMaterial({
-      uniforms: { uTime: uniforms.uTime, uPixelScale: this.pixelScale },
+      uniforms: { uTime: uniforms.uTime, uRain: uniforms.uRain, uSnow: uniforms.uSnow, uPixelScale: this.pixelScale },
       vertexShader: FIREFLY_VERTEX,
       fragmentShader: FIREFLY_FRAGMENT,
       transparent: true,
@@ -65,9 +67,8 @@ export class Ambience {
     this.fireflies.geometry.setAttribute('aSeed', new THREE.Float32BufferAttribute(seeds, 4))
   }
 
-  /** 点精灵大小按像素计，需随画布高度和视角换算。 */
-  resize(heightPx: number, fovDegrees: number) {
-    this.pixelScale.value = heightPx / (2 * Math.tan((fovDegrees * Math.PI) / 360))
+  resize(pixelScale: number) {
+    this.pixelScale.value = pixelScale
   }
 
   update(time: number) {

@@ -22,7 +22,12 @@ export const LEAF_COLORS: [string, string][] = [
   ['#3f7a2a', '#a5c845'],
   ['#17463a', '#3c7a58'],
   ['#9a6420', '#e8b84a'],
+  ['#b0577e', '#f7b7cd'],
+  ['#8a3324', '#e2703a'],
 ]
+
+/** FLOWER_COLORS 的下标：白、粉、紫（薰衣草）、黄 */
+export type FlowerColor = 0 | 1 | 2 | 3
 
 export const FLOWER_COLORS = ['#fbf6ea', '#f0a3bd', '#6a55d8', '#f6dc55']
 
@@ -169,7 +174,7 @@ export function createBushGeometry(seed: number) {
     const spread = i === 0 ? 0 : 0.5
     const center = directionAt(i * GOLDEN_ANGLE).multiplyScalar(spread * lerp(0.8, 1.2, random()))
     center.y = i === 0 ? 0.45 : lerp(0.14, 0.42, random())
-    addLeafClump(builder, random, { center, radius: lerp(0.36, 0.48, random()), leaves: 85, leafSize: 0.85, colors: ['#123a2a', '#3d7a3c'], crown })
+    addLeafClump(builder, random, { center, radius: lerp(0.36, 0.48, random()), leaves: 85, leafSize: 0.85, colors: ['#24583f', '#64a552'], crown })
   }
   return builder.build()
 }
@@ -186,8 +191,8 @@ export function createTuftGeometry(seed: number, plumes: number) {
     const at = (t: number) => out.clone().multiplyScalar(length * spread * t)
       .addScaledVector(UP, length * (t * 1.15 - spread * 0.62 * t * t))
     const across = new V(-out.z, 0, out.x).multiplyScalar(0.034)
-    const root = new THREE.Color('#12382a')
-    const tip = jitterColor('#4b8a48', random, 0.08)
+    const root = new THREE.Color('#24563e')
+    const tip = jitterColor('#6fae5c', random, 0.08)
     const normal = out.clone().multiplyScalar(0.5).add(UP).normalize()
     builder.leaf(at(0), at(0.62), across, normal, [root, root.clone().lerp(tip, 0.6)])
     builder.leaf(at(0.4), at(1), across.clone().multiplyScalar(0.8), normal, [root.clone().lerp(tip, 0.4), tip])

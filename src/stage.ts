@@ -6,6 +6,16 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js'
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js'
 
 const FOV = 26
+const THUMBNAIL = { width: 256, height: 160 }
+
+/** 只压高光、不动暗部：内置曲线会把夜景的紫灰压成死蓝。 */
+THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars_fragment.replace(
+  'vec3 CustomToneMapping( vec3 color ) { return color; }',
+  `vec3 CustomToneMapping( vec3 color ) {
+    vec3 over = max(color - 0.55, 0.0);
+    return min(color, vec3(0.55)) + 0.45 * over / (over + 0.45);
+  }`,
+)
 
 /** 渲染器、镜头与后期。 */
 export class Stage {
@@ -15,11 +25,12 @@ export class Stage {
   private readonly composer: EffectComposer
   private readonly controls: OrbitControls
   private pixelRatio = Math.min(window.devicePixelRatio, 2)
-  onResize: (heightPx: number, fov: number) => void = () => {}
+  /** 参数为距镜头 1 单位处每世界单位的像素数，点精灵据此换算大小 */
+  onResize: (pixelScale: number) => void = () => {}
 
-  constructor(canvas: HTMLCanvasElement) {
+  constructor(private canvas: HTMLCanvasElement) {
     this.renderer = new THREE.WebGLRenderer({ canvas, powerPreference: 'high-performance' })
-    this.renderer.toneMapping = THREE.NeutralToneMapping
+    this.renderer.toneMapping = THREE.CustomToneMapping
     this.renderer.shadowMap.enabled = true
     // 阴影只在物件或光变化时重算，静止画面省下两张 2048 的阴影图
     this.renderer.shadowMap.autoUpdate = false
@@ -36,6 +47,20 @@ export class Stage {
     this.controls.update()
     if (shadowsDirty) this.renderer.shadowMap.needsUpdate = true
     this.composer.render(delta)
+  }
+
+  /** 世界列表用的缩略图。必须紧跟渲染同步读取，否则画布缓冲已被清空。 */
+  captureThumbnail() {
+    this.composer.render(0)
+    const { canvas } = this
+    const { width, height } = THUMBNAIL
+    const thumbnail = document.createElement('canvas')
+    Object.assign(thumbnail, THUMBNAIL)
+    const scale = Math.min(canvas.width / width, canvas.height / height)
+    const [w, h] = [width * scale, height * scale]
+    thumbnail.getContext('2d')!
+      .drawImage(canvas, (canvas.width - w) / 2, (canvas.height - h) / 2, w, h, 0, 0, width, height)
+    return thumbnail.toDataURL('image/jpeg', 0.8)
   }
 
   reduceResolution() {
@@ -58,7 +83,7 @@ export class Stage {
     this.renderer.setSize(width, height, false)
     this.composer.setPixelRatio(this.pixelRatio)
     this.composer.setSize(width, height)
-    this.onResize(height * this.pixelRatio, this.camera.fov)
+    this.onResize((height * this.pixelRatio) / (2 * Math.tan((this.camera.fov * Math.PI) / 360)))
   }
 
   private createControls(canvas: HTMLCanvasElement) {

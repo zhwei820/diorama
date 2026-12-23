@@ -8,7 +8,7 @@ const RINGS = 110
 const SEGMENTS = 220
 const MAX_BLADES = 120_000
 const MIN_BLADES = 30_000
-const RIM_ROCK: RockPalette = { light: '#a697d6', dark: '#43366f', moss: null }
+const RIM_ROCK: RockPalette = { light: '#b3a2e0', dark: '#5d4b94', moss: null }
 
 /** 岛本体：地面、水面、草、土层、岛缘与岛底岩石。换岛时整体重建。 */
 export class Terrain {
@@ -18,7 +18,7 @@ export class Terrain {
   private readonly groundMaterial = createGroundMaterial()
   private readonly waterMaterial = createWaterMaterial()
   private readonly grassMaterial = createGrassMaterial()
-  private readonly rockMaterial = createRockMaterial()
+  readonly rockMaterial = createRockMaterial()
   private readonly rimRocks = [101, 113, 127, 139, 151].map((seed) => createRockGeometry(seed, RIM_ROCK, 1))
 
   constructor(scene: THREE.Scene) {
@@ -152,7 +152,7 @@ function samplePoint(shape: IslandShape, random: () => number, ratio: number): [
 function createUndersideGeometry(shape: IslandShape) {
   const soil = new THREE.Color('#7a4a3c')
   const soilDark = new THREE.Color('#4a2f3a')
-  const rock = new THREE.Color('#4a3c78')
+  const rock = new THREE.Color('#58478c')
   const profile = [
     { ratio: 1.0, y: -0.2, color: soil },
     { ratio: 1.005, y: -0.38, color: soil },

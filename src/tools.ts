@@ -1,7 +1,9 @@
+import { type WeatherState } from './weather'
+import { WEATHER_NAMES } from './themes'
 import { FLOWER_COLORS, LEAF_COLORS } from './plants'
 
-export type ToolId = 'grass' | 'flower' | 'bush' | 'tree' | 'rock' | 'path' | 'water' | 'erase' | 'light' | 'wind'
-export type ActionId = 'undo' | 'daynight' | 'island'
+export type ToolId = 'grass' | 'flower' | 'bush' | 'tree' | 'rock' | 'path' | 'water' | 'erase' | 'light' | 'wind' | 'weather'
+export type ActionId = 'undo' | 'daynight' | 'worlds'
 
 export interface SliderSpec { type: 'slider'; key: string; label: string; min: number; max: number }
 export interface SwatchSpec { type: 'swatch'; key: string; label: string; colors: string[] }
@@ -45,6 +47,10 @@ export const TOOLS: ToolSpec[] = [
     params: [slider('size', '范围', 2, 10), slider('brightness', '亮度', 0, 1)] },
   { id: 'wind', name: '风', hotkey: 'Q', tint: '#36666a', accent: '#a5dcd0',
     params: [slider('strength', '风力', 0, 1)] },
+  { id: 'weather', name: '天气', hotkey: 'Y', tint: '#4b6c9c', accent: '#a9cdf0',
+    params: [{ type: 'choice', key: 'kind', label: '天气', options: WEATHER_NAMES },
+      slider('intensity', '强度', 0, 1),
+      { type: 'choice', key: 'auto', label: '变化', options: ['固定', '自动'] }] },
 ]
 
 export interface Settings {
@@ -58,6 +64,7 @@ export interface Settings {
   erase: { brush: number }
   light: { size: number; brightness: number }
   wind: { strength: number }
+  weather: WeatherState
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -71,7 +78,11 @@ export const DEFAULT_SETTINGS: Settings = {
   erase: { brush: 0.6 },
   light: { size: 5.2, brightness: 0.55 },
   wind: { strength: 0.35 },
+  weather: { kind: 0, intensity: 0.7, auto: 0 },
 }
+
+/** 只有面板、不在地面上涂画的工具。 */
+export const PANEL_ONLY: ToolId[] = ['wind', 'weather']
 
 /** 光标圈的半径：告诉玩家这一笔会影响多大范围。 */
 export const CURSOR_RADIUS: Record<ToolId, (s: Settings) => number> = {
@@ -85,4 +96,5 @@ export const CURSOR_RADIUS: Record<ToolId, (s: Settings) => number> = {
   erase: (s) => s.erase.brush,
   light: () => 0.25,
   wind: () => 0,
+  weather: () => 0,
 }

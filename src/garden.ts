@@ -2,22 +2,28 @@ import * as THREE from 'three'
 import { Ambience } from './ambience'
 import { IslandShape } from './island'
 import { type Item, ItemLayer, VARIANTS } from './items'
-import { DEFAULT_LIGHT, Lighting } from './lighting'
+import { DEFAULT_LIGHT, Lighting, type LightState } from './lighting'
 import { GroundMask } from './mask'
-import { uniforms } from './materials'
+import { applyThemeColors, uniforms } from './materials'
 import { lerp, randomSeed } from './random'
 import { furnishIsland, pickBushVariant, spin } from './scenery'
-import { type SavedGarden } from './storage'
 import { Terrain } from './terrain'
+import { THEMES, type ThemeId } from './themes'
 import { type Settings, type ToolId } from './tools'
+import { Weather, type WeatherState } from './weather'
 
 const HISTORY_LIMIT = 30
-const FIRST_ISLAND = 20261223
 
 interface Snapshot {
   islandSeed: number
   ground: Uint8Array
   items: Item[]
+}
+
+/** 一座岛的完整存档。 */
+export interface SavedGarden extends Snapshot {
+  light: LightState
+  weather: WeatherState
 }
 
 type Point = { x: number; z: number }
@@ -27,7 +33,9 @@ const secondsNow = () => performance.now() / 1000
 /** 岛上所有可编辑内容的唯一入口：笔触、撤销、换岛、存读档。 */
 export class Garden {
   readonly lighting: Lighting
-  private shape = new IslandShape(FIRST_ISLAND)
+  readonly weather: Weather
+  private theme = THEMES.forest
+  private shape = new IslandShape(0)
   private readonly mask = new GroundMask()
   private readonly terrain: Terrain
   private readonly items: ItemLayer
@@ -39,26 +47,50 @@ export class Garden {
   constructor(scene: THREE.Scene, private settings: Settings) {
     uniforms.uMask.value = this.mask.texture
     this.lighting = new Lighting(scene)
+    this.weather = new Weather(scene, settings.weather)
     this.terrain = new Terrain(scene)
     this.items = new ItemLayer(scene, () => this.shape)
     this.ambience = new Ambience(scene)
   }
 
-  startFresh() {
-    this.moveToIsland(FIRST_ISLAND)
-    this.items.replaceAll(furnishIsland(this.shape, this.mask), secondsNow())
+  /** 布置一座全新的岛；默认灯光，晴天。 */
+  create(theme: ThemeId, islandSeed: number) {
+    Object.assign(this.settings.weather, { kind: 0, auto: 0 })
+    this.enterTheme(theme)
+    this.moveToIsland(islandSeed)
+    this.items.replaceAll(furnishIsland(this.shape, this.mask, this.theme), secondsNow())
+    this.lighting.change({ ...DEFAULT_LIGHT })
+    this.syncLightSettings()
   }
 
-  load(saved: SavedGarden) {
+  load(theme: ThemeId, saved: SavedGarden) {
+    Object.assign(this.settings.weather, saved.weather)
+    this.enterTheme(theme)
     this.moveToIsland(saved.islandSeed)
     this.mask.restore(saved.ground, this.shape)
     this.mask.showImmediately()
     this.items.replaceAll(saved.items, secondsNow())
     this.lighting.change(saved.light)
+    this.syncLightSettings()
   }
 
   capture(): SavedGarden {
-    return { ...this.takeSnapshot(), light: { ...this.lighting.state }, settings: this.settings }
+    return { ...this.takeSnapshot(), light: { ...this.lighting.state }, weather: { ...this.settings.weather } }
+  }
+
+  private enterTheme(id: ThemeId) {
+    this.theme = THEMES[id]
+    this.history = []
+    applyThemeColors(this.theme)
+    this.items.bushMaterial.color.set(this.theme.bushTint)
+    this.terrain.rockMaterial.color.set(this.theme.rockTint)
+    this.lighting.setSky(this.theme.nightSky, this.theme.daySky)
+    this.weather.enter(this.theme)
+  }
+
+  private syncLightSettings() {
+    const { size, brightness } = this.lighting.state
+    Object.assign(this.settings.light, { size, brightness })
   }
 
   contains(point: Point) {
@@ -68,7 +100,7 @@ export class Garden {
   changeIsland() {
     this.pushHistory()
     this.moveToIsland(randomSeed())
-    this.items.replaceAll(furnishIsland(this.shape, this.mask), secondsNow())
+    this.items.replaceAll(furnishIsland(this.shape, this.mask, this.theme), secondsNow())
     this.onEdited()
   }
 
@@ -117,14 +149,18 @@ export class Garden {
     return this.terrain.reduceGrass()
   }
 
-  resize(heightPx: number, fov: number) {
-    this.ambience.resize(heightPx, fov)
+  resize(pixelScale: number) {
+    this.ambience.resize(pixelScale)
+    this.weather.resize(pixelScale)
   }
 
   /** 返回阴影是否需要重算。 */
-  update(time: number, delta: number) {
+  update(time: number, delta: number, camera: THREE.Camera) {
     uniforms.uTime.value = time
-    uniforms.uWind.value = lerp(uniforms.uWind.value, this.settings.wind.strength, Math.min(1, delta * 3))
+    this.weather.update(delta, camera)
+    this.lighting.setMood(this.weather.mood)
+    const wind = Math.min(1.2, this.settings.wind.strength + this.weather.gust)
+    uniforms.uWind.value = lerp(uniforms.uWind.value, wind, Math.min(1, delta * 3))
     this.ambience.update(time)
     this.mask.update()
     const isGrowing = this.items.update(secondsNow())
@@ -169,6 +205,7 @@ export class Garden {
       tree: Infinity,
       light: 0.02,
       wind: Infinity,
+      weather: Infinity,
     }
     return spacing[tool]
   }
@@ -190,6 +227,7 @@ export class Garden {
       tree: () => this.plantTree(x, z),
       light: () => this.lighting.change({ x, z }),
       wind: () => {},
+      weather: () => {},
     }
     stampers[tool]()
   }
@@ -231,6 +269,7 @@ export class Garden {
   resetLight() {
     const { size, brightness, x, z, azimuth } = DEFAULT_LIGHT
     this.lighting.change({ size, brightness, x, z, azimuth })
+    this.syncLightSettings()
     this.onEdited()
   }
 }

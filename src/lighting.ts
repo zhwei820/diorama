@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { lerp } from './random'
+import { type Mood } from './weather'
 
 export interface LightState {
   x: number
@@ -17,8 +18,8 @@ export const DEFAULT_LIGHT: LightState = {
   x: 0.6, z: 1.2, azimuth: 2.35, size: 5.2, brightness: 0.55, isDay: false,
 }
 
-const NIGHT = { background: '#262747', sky: '#7488c8', ground: '#3b2f6b', ambient: 1.35, moon: '#8fb0e8', moonPower: 0.75 }
-const DAY = { background: '#4b4c78', sky: '#b4c4e8', ground: '#6a5a8c', ambient: 1.9, moon: '#ffe9c4', moonPower: 1.7 }
+const NIGHT = { sky: '#8fa4dc', ground: '#5a4a90', ambient: 1.25, moon: '#a8c4ee', moonPower: 0.8 }
+const DAY = { sky: '#b4c4e8', ground: '#6a5a8c', ambient: 1.7, moon: '#ffe9c4', moonPower: 1.6 }
 
 /** 主光是一盏跟随 state 的暖色聚光灯；平行光只负责给暗部留形体。 */
 export class Lighting {
@@ -30,6 +31,8 @@ export class Lighting {
   private readonly moon = new THREE.DirectionalLight()
   private readonly lamp = new THREE.SpotLight('#ffe6a0')
   private readonly background = new THREE.Color()
+  private sky = { night: '#262747', day: '#50527f' }
+  private mood: Mood = { gloom: 0, flash: 0 }
 
   constructor(scene: THREE.Scene) {
     scene.background = this.background
@@ -56,6 +59,18 @@ export class Lighting {
     this.settled = false
   }
 
+  setSky(night: string, day: string) {
+    this.sky = { night, day }
+    this.apply()
+  }
+
+  /** 天气只影响颜色和强度，不动光的方向，所以不需要重算阴影。 */
+  setMood({ gloom, flash }: Mood) {
+    if (Math.abs(gloom - this.mood.gloom) + Math.abs(flash - this.mood.flash) < 0.001) return
+    this.mood = { gloom, flash }
+    this.apply()
+  }
+
   /** 缓动到目标状态，返回本帧光照是否变化（调用方据此刷新阴影）。 */
   update(delta: number) {
     if (this.settled) return false
@@ -77,7 +92,8 @@ export class Lighting {
   }
 
   private apply() {
-    const { shown, dayness, lamp, moon, hemisphere } = this
+    const { shown, dayness, lamp, moon, hemisphere, sky } = this
+    const { gloom, flash } = this.mood
     const mix = (a: string, b: string) => new THREE.Color(a).lerp(new THREE.Color(b), dayness)
     const [dx, dz] = [Math.cos(shown.azimuth), Math.sin(shown.azimuth)]
     const height = 15
@@ -85,13 +101,15 @@ export class Lighting {
     lamp.target.position.set(shown.x, 0, shown.z)
     lamp.position.set(shown.x + dx * offset, height, shown.z + dz * offset)
     lamp.angle = Math.atan((shown.size * 1.35) / Math.hypot(height, offset))
-    lamp.intensity = lerp(1.5, 12, shown.brightness) * lerp(1, 0.75, dayness)
+    lamp.intensity = lerp(0.8, 8.5, shown.brightness) * lerp(1, 0.75, dayness) * (1 - gloom * 0.5)
     moon.position.set(dx * 14, 20, dz * 14)
     moon.color = mix(NIGHT.moon, DAY.moon)
-    moon.intensity = lerp(NIGHT.moonPower, DAY.moonPower, dayness)
+    moon.intensity = lerp(NIGHT.moonPower, DAY.moonPower, dayness) * (1 - gloom * 0.4) + flash * 4
     hemisphere.color = mix(NIGHT.sky, DAY.sky)
     hemisphere.groundColor = mix(NIGHT.ground, DAY.ground)
-    hemisphere.intensity = lerp(NIGHT.ambient, DAY.ambient, dayness)
-    this.background.copy(mix(NIGHT.background, DAY.background))
+    hemisphere.intensity = lerp(NIGHT.ambient, DAY.ambient, dayness) * (1 - gloom * 0.15) + flash * 1.5
+    this.background.copy(mix(sky.night, sky.day))
+      .lerp(new THREE.Color('#363a52'), gloom * 0.55)
+      .lerp(new THREE.Color('#a9b4dc'), flash * 0.45)
   }
 }

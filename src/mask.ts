@@ -4,7 +4,6 @@ import { noise2, smoothstep } from './random'
 
 const SIZE = 512
 const TEXELS = SIZE * SIZE
-const DEFAULT_GRASS = 140
 /** 每帧向目标靠近的比例：让草长出来、水漫开，而不是瞬间切换。 */
 const EASE = 0.13
 
@@ -34,10 +33,10 @@ export class GroundMask {
     this.texture.magFilter = THREE.LinearFilter
   }
 
-  /** 按岛形重置：全岛默认草长，无路无水。 */
-  reset(shape: IslandShape) {
+  /** 按岛形重置：全岛指定草长（0..1），无路无水。 */
+  reset(shape: IslandShape, grassLength: number) {
     for (let i = 0; i < TEXELS; i++) {
-      this.target[i * 4] = DEFAULT_GRASS
+      this.target[i * 4] = grassLength * 255
       this.target[i * 4 + 1] = 0
       this.target[i * 4 + 2] = 0
     }

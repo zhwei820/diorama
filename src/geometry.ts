@@ -91,7 +91,7 @@ export function createRockGeometry(seed: number, palette: RockPalette, stretchY 
   const random = createRandom(seed)
   const cuts = Array.from({ length: 13 }, () => ({
     normal: seededDirection(random),
-    depth: lerp(0.62, 0.88, random()),
+    depth: lerp(0.56, 0.84, random()),
   }))
   const source = new THREE.IcosahedronGeometry(1, 6)
   const position = source.getAttribute('position')

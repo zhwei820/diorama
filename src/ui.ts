@@ -1,3 +1,4 @@
+import { element } from './dom'
 import { ICONS } from './icons'
 import { type LightState } from './lighting'
 import { clamp } from './random'
@@ -7,7 +8,7 @@ import './style.css'
 const ACTIONS: Record<ActionId, { name: string; hotkey: string; tint: string }> = {
   undo: { name: '撤销', hotkey: 'Z', tint: '#b0623f' },
   daynight: { name: '白天', hotkey: 'D', tint: '#45438a' },
-  island: { name: '换一座岛', hotkey: 'N', tint: '#5a4fa0' },
+  worlds: { name: '世界', hotkey: 'N', tint: '#5a4fa0' },
 }
 
 /** 让 CSS 边框和 SVG 图标带一点手绘抖动。 */
@@ -24,13 +25,6 @@ export interface UiHandlers {
   onSetting(tool: ToolId): void
   onAzimuth(angle: number): void
   onResetLight(): void
-}
-
-function element<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, html = '') {
-  const node = document.createElement(tag)
-  node.className = className
-  node.innerHTML = html
-  return node
 }
 
 export class Ui {
@@ -102,9 +96,9 @@ export class Ui {
     const gap = () => element('span', 'gap')
     const tools = TOOLS.map((spec) =>
       this.createButton(spec.id, spec, () => this.selectTool(this.active === spec.id ? null : spec.id)))
-    const [undo, daynight, island] = (Object.keys(ACTIONS) as ActionId[]).map((id) =>
+    const [undo, daynight, worlds] = (Object.keys(ACTIONS) as ActionId[]).map((id) =>
       this.createButton(id, ACTIONS[id], () => this.handlers.onAction(id)))
-    bar.append(...tools.slice(0, 8), gap(), undo, gap(), ...tools.slice(8), daynight, gap(), island)
+    bar.append(...tools.slice(0, 8), gap(), undo, gap(), ...tools.slice(8), daynight, gap(), worlds)
     return bar
   }
 
@@ -150,7 +144,7 @@ export class Ui {
   }
 
   private createDial() {
-    const dial = element('button', 'dial', `<span class="core">${ICONS.island}</span><span class="sun">${ICONS.sun}</span>`)
+    const dial = element('button', 'dial', `<span class="core">${ICONS.worlds}</span><span class="sun">${ICONS.sun}</span>`)
     dial.setAttribute('aria-label', '光照方向')
     const show = (angle: number) => {
       dial.style.setProperty('--dx', `${Math.cos(angle) * 28}px`)
@@ -180,6 +174,8 @@ export class Ui {
   }
 
   private handleKey(event: KeyboardEvent) {
+    // 弹窗里要能正常打字和按 Esc
+    if (document.querySelector('dialog[open]')) return
     const key = event.key.toUpperCase()
     if (key === 'Z' && !event.shiftKey) {
       event.preventDefault()

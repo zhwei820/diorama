@@ -1,9 +1,10 @@
 import { Brush } from './brush'
 import { Garden } from './garden'
 import { Stage } from './stage'
-import { loadGarden, saveGarden, type SavedGarden } from './storage'
-import { type ActionId, CURSOR_RADIUS, DEFAULT_SETTINGS, type ToolId } from './tools'
+import { type ActionId, CURSOR_RADIUS, DEFAULT_SETTINGS, PANEL_ONLY, type ToolId } from './tools'
 import { Ui } from './ui'
+import { WorldPanel } from './world-panel'
+import { Worlds } from './worlds'
 
 const SAVE_DELAY_MS = 800
 const SLOW_FRAME_SECONDS = 1 / 32
@@ -16,7 +17,8 @@ const garden = new Garden(stage.scene, settings)
 let activeTool: ToolId | null = null
 let saveTimer = 0
 
-const ui = new Ui(document.querySelector<HTMLElement>('#ui')!, settings, () => garden.lighting.state, {
+const uiRoot = document.querySelector<HTMLElement>('#ui')!
+const ui = new Ui(uiRoot, settings, () => garden.lighting.state, {
   onTool: (tool) => { activeTool = tool },
   onAction: (action) => ACTIONS[action](),
   onSetting: (tool) => {
@@ -29,7 +31,6 @@ const ui = new Ui(document.querySelector<HTMLElement>('#ui')!, settings, () => g
   },
   onResetLight: () => {
     garden.resetLight()
-    Object.assign(settings.light, DEFAULT_SETTINGS.light)
     ui.renderPanel()
   },
 })
@@ -42,14 +43,11 @@ const ACTIONS: Record<ActionId, () => void> = {
     ui.showDay(isDay)
     scheduleSave()
   },
-  island: () => {
-    garden.changeIsland()
-    ui.toast('换了一座新岛，按 Z 可以回到原来那座')
-  },
+  worlds: () => { worldPanel.toggle().catch(reportWorldError) },
 }
 
 const brush = new Brush(canvas, stage.camera, stage.scene, {
-  canPaint: () => activeTool !== null && activeTool !== 'wind',
+  canPaint: () => activeTool !== null && !PANEL_ONLY.includes(activeTool),
   isInside: (point) => garden.contains(point),
   begin: (point) => {
     ui.hideHint()
@@ -59,32 +57,57 @@ const brush = new Brush(canvas, stage.camera, stage.scene, {
   end: () => garden.endStroke(),
 })
 
-function scheduleSave() {
-  clearTimeout(saveTimer)
-  saveTimer = window.setTimeout(() => {
-    saveGarden(garden.capture()).catch((error) => {
-      console.error('自动保存失败', error)
-      ui.toast('自动保存失败，刷新后可能丢失改动')
-    })
-  }, SAVE_DELAY_MS)
+const worldPanel = new WorldPanel(uiRoot, {
+  list: async () => {
+    await worlds.save()
+    return worlds.list()
+  },
+  currentId: () => worlds.current.id,
+  onSwitch: (id) => changeWorld(() => worlds.switchTo(id)),
+  onCreate: (theme) => changeWorld(() => worlds.create(theme)),
+  onRename: (id, name) => { worlds.rename(id, name).catch(reportWorldError) },
+  onRemove: (id) => changeWorld(() => worlds.remove(id), () => worldPanel.refresh()),
+  onReshape: () => {
+    garden.changeIsland()
+    ui.toast('已重新生成，按 Z 可以回到原来那座')
+  },
+})
+
+function reportWorldError(error: unknown) {
+  console.error('世界存取失败', error)
+  ui.toast('世界存取失败，改动可能没有保存')
 }
 
-async function openGarden() {
-  let saved: SavedGarden | null = null
+let isChangingWorld = false
+
+/** 切换期间忽略新的切换请求，避免两次加载交错。 */
+async function changeWorld(change: () => Promise<void>, afterwards?: () => Promise<void>) {
+  if (isChangingWorld) return
+  isChangingWorld = true
   try {
-    saved = await loadGarden()
-    if (saved) garden.load(saved)
+    const previous = worlds.current.id
+    await change()
+    await afterwards?.()
+    ui.renderPanel()
+    ui.showDay(garden.lighting.state.isDay)
+    if (worlds.current.id !== previous) ui.toast(`来到了「${worlds.current.name}」`)
+    scheduleSave()
   } catch (error) {
-    console.error('存档无法读取，改为新岛', error)
-    ui.toast('存档无法读取，已打开新岛')
-    saved = null
+    reportWorldError(error)
+  } finally {
+    isChangingWorld = false
   }
-  if (!saved) {
-    garden.startFresh()
-    return
-  }
-  for (const key of Object.keys(settings) as ToolId[]) Object.assign(settings[key], saved.settings[key])
-  ui.showDay(saved.light.isDay)
+}
+
+function scheduleSave() {
+  worlds.markDirty()
+  clearTimeout(saveTimer)
+  saveTimer = window.setTimeout(saveNow, SAVE_DELAY_MS)
+}
+
+function saveNow() {
+  clearTimeout(saveTimer)
+  worlds.save().catch(reportWorldError)
 }
 
 /** 连续统计帧时间，太慢就先降分辨率、再减草。 */
@@ -121,15 +144,21 @@ function startLoop() {
     last = now
     guardPerformance(delta)
     brush.update(activeTool ? Math.max(0.001, CURSOR_RADIUS[activeTool](settings)) : 1)
-    stage.render(garden.update(now / 1000, Math.min(delta, 0.1)), delta)
+    stage.render(garden.update(now / 1000, Math.min(delta, 0.1), stage.camera), delta)
     requestAnimationFrame(frame)
   }
   requestAnimationFrame(frame)
 }
 
-garden.onEdited = scheduleSave
-stage.onResize = (height, fov) => garden.resize(height, fov)
+stage.onResize = (pixelScale) => garden.resize(pixelScale)
 stage.resize()
-await openGarden()
+const worlds = await Worlds.open(garden, () => stage.captureThumbnail())
+garden.onEdited = scheduleSave
+garden.weather.onAutoChange = () => {
+  ui.renderPanel()
+  scheduleSave()
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden) saveNow() })
+ui.showDay(garden.lighting.state.isDay)
 startLoop()
-if (import.meta.env.DEV) Object.assign(window, { __garden: garden, __stage: stage })
+if (import.meta.env.DEV) Object.assign(window, { __garden: garden, __stage: stage, __worlds: worlds })

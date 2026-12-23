@@ -74,17 +74,17 @@ export class ItemLayer {
   private bornAt = new Map<number, number>()
   private nextId = 1
   private readonly treeMaterial = createPlantMaterial(260)
+  readonly bushMaterial = createPlantMaterial(14)
   private readonly helper = new THREE.Object3D()
 
   constructor(private scene: THREE.Scene, private getShape: () => IslandShape) {
-    const bush = createPlantMaterial(14)
     const flower = createPlantMaterial(2.2)
     const rock = createRockMaterial()
     for (let i = 0; i < VARIANTS.bush; i++) {
       const geometry = i < ROUND_BUSHES
         ? createBushGeometry(i + 11)
         : createTuftGeometry(i + 31, i === VARIANTS.bush - 1 ? 5 : 0)
-      this.pools.set(`bush-${i}`, new Pool(scene, geometry, bush))
+      this.pools.set(`bush-${i}`, new Pool(scene, geometry, this.bushMaterial))
     }
     for (let i = 0; i < VARIANTS.rock; i++) {
       this.pools.set(`rock-${i}`, new Pool(scene, createRockGeometry(i * 7 + 3, ROCK), rock))

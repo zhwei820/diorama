@@ -1,10 +1,34 @@
 import * as THREE from 'three'
 import { WORLD_SIZE } from './island'
+import { type Theme } from './themes'
 
 export const uniforms = {
   uTime: { value: 0 },
   uWind: { value: 0.35 },
   uMask: { value: null as THREE.Texture | null },
+  /** 天气，均为 0..1 */
+  uSnow: { value: 0 },
+  uRain: { value: 0 },
+  uCloud: { value: 0 },
+  uGrassRoot: { value: new THREE.Color() },
+  uGrassLow: { value: new THREE.Color() },
+  uGrassHigh: { value: new THREE.Color() },
+  uGrassRim: { value: new THREE.Color() },
+  uSoil: { value: new THREE.Color() },
+  uPath: { value: new THREE.Color() },
+  uWaterDeep: { value: new THREE.Color() },
+  uWaterShallow: { value: new THREE.Color() },
+}
+
+export function applyThemeColors({ grass, soil, path, water }: Theme) {
+  uniforms.uGrassRoot.value.set(grass.root)
+  uniforms.uGrassLow.value.set(grass.low)
+  uniforms.uGrassHigh.value.set(grass.high)
+  uniforms.uGrassRim.value.set(grass.rim)
+  uniforms.uSoil.value.set(soil)
+  uniforms.uPath.value.set(path)
+  uniforms.uWaterDeep.value.set(water.deep)
+  uniforms.uWaterShallow.value.set(water.shallow)
 }
 
 const NOISE = /* glsl */ `
@@ -21,6 +45,8 @@ const HEADER = /* glsl */ `
 uniform float uTime;
 uniform float uWind;
 uniform sampler2D uMask;
+uniform float uSnow, uRain, uCloud;
+uniform vec3 uGrassRoot, uGrassLow, uGrassHigh, uGrassRim, uSoil, uPath, uWaterDeep, uWaterShallow;
 varying vec3 vGround;
 varying vec4 vBlade;
 vec4 maskAt(vec2 xz) { return texture2D(uMask, xz / ${WORLD_SIZE.toFixed(1)} + 0.5); }
@@ -38,12 +64,26 @@ vec3 normal = normalize(vNormal);
 vec3 nonPerturbedNormal = normal;
 `
 
+/** 所有材质共用的收尾：朝上的面积雪、云影掠过。 */
+const snowOnTop = (coverage: string) => /* glsl */ `
+  float snowNoise = vnoise(vGround.xz * 1.6) * 0.5 + 0.5;
+  float snowCover = smoothstep(0.0, 0.7, uSnow * snowNoise * 1.5) * (${coverage});
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.80, 0.86, 0.95), clamp(snowCover, 0.0, 0.94));`
+
+const FACING_UP = 'smoothstep(0.25, 0.8, dot(normalize(vNormal), normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz)))'
+
+const CLOUD_SHADOW = /* glsl */ `
+  float cloudShape = smoothstep(0.42, 0.68, vnoise(vGround.xz * 0.2 - vec2(uTime * 0.16, uTime * 0.05)));
+  outgoingLight *= 1.0 - uCloud * 0.55 * cloudShape;
+  #include <opaque_fragment>`
+
 type Injections = Partial<Record<'vertex' | 'fragment', Record<string, string>>>
 
 function injectLambert(
   key: string,
   params: THREE.MeshLambertMaterialParameters,
   injections: Injections,
+  snowCoverage = FACING_UP,
 ) {
   const material = new THREE.MeshLambertMaterial(params)
   const apply = (source: string, chunks: Record<string, string> = {}) =>
@@ -56,7 +96,11 @@ function injectLambert(
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms)
     shader.vertexShader = apply(shader.vertexShader, injections.vertex)
-    shader.fragmentShader = apply(shader.fragmentShader, injections.fragment)
+    shader.fragmentShader = apply(shader.fragmentShader, {
+      ...injections.fragment,
+      specularmap_fragment: `${snowOnTop(snowCoverage)}\n#include <specularmap_fragment>`,
+      opaque_fragment: CLOUD_SHADOW,
+    })
   }
   material.customProgramCacheKey = () => key
   return material
@@ -73,7 +117,7 @@ export function createGrassMaterial() {
         float rim = 1.0 - smoothstep(0.0, 0.28, mask.a);
         float bare = max(smoothstep(0.3, 0.6, mask.g), smoothstep(0.22, 0.45, mask.b));
         float h = mix(0.1, 0.78, mask.r) * (0.55 + 0.6 * aRand.y) * (0.75 + 0.5 * patchy);
-        h *= (1.0 + rim * 0.35) * (1.0 - bare);
+        h *= (1.0 + rim * 0.35) * (1.0 - bare) * (1.0 - 0.35 * uSnow);
         float y = position.y;
         float lean = (0.18 + aRand.z * 0.55) * h * y * y;
         vec2 across = vec2(cos(aRand.x), sin(aRand.x));
@@ -90,12 +134,11 @@ export function createGrassMaterial() {
     fragment: {
       normal_fragment_begin: UNFLIPPED_NORMAL,
       color_fragment: /* glsl */ `
-        vec3 root = vec3(0.030, 0.105, 0.040);
-        vec3 tip = mix(vec3(0.150, 0.360, 0.060), vec3(0.420, 0.560, 0.090), vBlade.z * 0.75 + vBlade.y * 0.3);
-        tip = mix(tip, vec3(0.070, 0.240, 0.085), vBlade.w * 0.75);
-        diffuseColor.rgb = mix(root, tip, smoothstep(0.0, 0.95, vBlade.x));`,
+        vec3 tip = mix(uGrassLow, uGrassHigh, clamp(vBlade.z * 0.8 + vBlade.y * 0.35 - 0.1, 0.0, 1.0));
+        tip = mix(tip, uGrassRim, vBlade.w * 0.75);
+        diffuseColor.rgb = mix(uGrassRoot, tip, smoothstep(0.0, 0.95, vBlade.x));`,
     },
-  })
+  }, 'smoothstep(0.25, 0.9, vBlade.x)')
 }
 
 export function createGroundMaterial() {
@@ -113,14 +156,14 @@ export function createGroundMaterial() {
         vec4 mask = maskAt(vGround.xz);
         float grain = vnoise(vGround.xz * 9.0) * 0.6 + vnoise(vGround.xz * 23.0) * 0.4;
         float edge = mask.g + (vnoise(vGround.xz * 5.0) - 0.5) * 0.25;
-        vec3 soil = mix(vec3(0.045, 0.120, 0.045), vec3(0.080, 0.180, 0.055), grain);
-        vec3 path = mix(vec3(0.560, 0.270, 0.140), vec3(0.780, 0.430, 0.250), smoothstep(0.25, 0.75, grain));
+        vec3 soil = uSoil * mix(0.75, 1.15, grain);
+        vec3 path = uPath * mix(0.72, 1.08, smoothstep(0.25, 0.75, grain));
         path *= mix(0.6, 1.0, smoothstep(0.45, 0.8, edge));
         diffuseColor.rgb = mix(soil, path, smoothstep(0.38, 0.5, edge));
         vec3 bank = mix(vec3(0.300, 0.190, 0.120), vec3(0.460, 0.330, 0.200), grain);
         diffuseColor.rgb = mix(diffuseColor.rgb, bank, smoothstep(0.25, 0.42, mask.b));`,
     },
-  })
+  }, '0.75')
 }
 
 export function createWaterMaterial() {
@@ -139,13 +182,18 @@ export function createWaterMaterial() {
         vec2 flow = vGround.xz * vec2(1.0, 2.4) + vec2(uTime * 0.22, uTime * 0.12);
         float warp = vnoise(flow * 0.9);
         float ripple = vnoise(flow * 1.5 + warp * 2.2);
-        vec3 water = mix(vec3(0.055, 0.215, 0.215), vec3(0.120, 0.400, 0.350), smoothstep(0.25, 0.8, ripple));
-        water += vec3(0.25, 0.38, 0.32) * smoothstep(0.80, 0.90, ripple);
+        vec3 water = mix(uWaterDeep, uWaterShallow, smoothstep(0.25, 0.8, ripple));
+        vec2 cell = floor(vGround.xz * 2.2);
+        vec2 dropAt = fract(vGround.xz * 2.2) - 0.5 - (vec2(hash21(cell), hash21(cell + 7.0)) - 0.5) * 0.4;
+        float age = fract(uTime * 0.9 + hash21(cell + 3.0));
+        float ring = smoothstep(0.05, 0.0, abs(length(dropAt) - age * 0.42)) * (1.0 - age);
+        water += ring * uRain * 0.5;
+        water += vec3(0.20, 0.28, 0.25) * smoothstep(0.80, 0.90, ripple);
         float foam = 1.0 - smoothstep(0.46, 0.62, depth);
         water = mix(water, vec3(0.42, 0.66, 0.56), foam * 0.65);
         diffuseColor = vec4(water, mix(0.72, 0.95, smoothstep(0.5, 0.95, depth)));`,
     },
-  })
+  }, '0.45')
 }
 
 /** 植物通用材质：顶点色 + 按离地高度摇摆。stiffness 越大越不容易晃。 */
@@ -169,4 +217,17 @@ export function createPlantMaterial(stiffness: number) {
   })
 }
 
-export const createRockMaterial = () => new THREE.MeshLambertMaterial({ vertexColors: true })
+export function createRockMaterial() {
+  return injectLambert('rock', { vertexColors: true }, {
+    vertex: {
+      begin_vertex: /* glsl */ `
+        vec3 transformed = position;
+        vec4 world = vec4(position, 1.0);
+        #ifdef USE_INSTANCING
+          world = instanceMatrix * world;
+        #endif
+        vGround = (modelMatrix * world).xyz;
+        vBlade = vec4(0.0);`,
+    },
+  })
+}

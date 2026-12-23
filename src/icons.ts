@@ -25,5 +25,6 @@ export const ICONS: Record<ToolId | ActionId | 'sun', string> = {
   wind: svg(`<g stroke="#c5ece0" stroke-width="2.8"><path d="M7 19h22c7 0 7-9 1-9-4 0-5 4-2 5"/><path d="M5 26h34"/><path d="M10 33h18c6 0 6 8 1 8-3 0-4-3-2-4"/></g><path fill="#7fb356" d="M36 38c1-5 4-7 8-7 0 5-3 8-8 7z"/>`),
   daynight: svg(`<path fill="#f7e08a" d="M29 7c-6 4-8 11-5 18s10 10 17 8c-4 7-13 10-21 6S9 26 12 18 21 6 29 7z"/><path fill="#fff" stroke="none" d="M37 10l1.4 3.6L42 15l-3.6 1.4L37 20l-1.4-3.6L32 15l3.6-1.4z"/>`),
   sun: svg(`${rays}<circle cx="24" cy="24" r="10" fill="#f9c94e"/>`),
-  island: svg(`<path fill="#9d8cd0" d="M8 22c5 9 10 14 17 22 6-8 11-13 15-22z"/><path fill="#7fae4b" d="M5 21c4-5 11-6 19-6s16 2 19 6c-4 5-11 6-19 6s-15-1-19-6z"/><path d="M28 18v-6" stroke="#6b4030" stroke-width="2.6"/><circle cx="28" cy="9" r="5" fill="#4d7a3a"/>`),
+  weather: svg(`<circle cx="32" cy="15" r="7.5" fill="#f9c94e"/><path fill="#e6eaf6" d="M12 32c-6 0-8-9-1-11 1-8 12-10 16-3 7-2 12 3 11 8 4 2 2 6-2 6z"/><path stroke="#a9d8f2" stroke-width="2.8" d="M15 37l-2 5M24 37l-2 5M33 37l-2 5"/>`),
+  worlds: svg(`<path fill="#9d8cd0" d="M8 22c5 9 10 14 17 22 6-8 11-13 15-22z"/><path fill="#7fae4b" d="M5 21c4-5 11-6 19-6s16 2 19 6c-4 5-11 6-19 6s-15-1-19-6z"/><path d="M28 18v-6" stroke="#6b4030" stroke-width="2.6"/><circle cx="28" cy="9" r="5" fill="#4d7a3a"/>`),
 }
